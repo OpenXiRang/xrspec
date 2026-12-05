@@ -1,4 +1,4 @@
-# `ip.yaml` 规范 v0.2.9
+# `ip.yaml` 规范 v0.3.0
 
 一个包一份 `ip.yaml`。它同时承担两件事：**描述这个包**（契约、旋钮、依赖、面积），以及在带 `instances:` 时**描述一次装配**。叶子 IP 与整颗 SoC 用的是同一份 schema，只差有没有 `instances:` 段。
 
@@ -27,7 +27,12 @@ area:       { ... }     # 面积基线与模型
 emit:       [ ... ]     # 交付形态
 deps:       { ... }     # 依赖
 test:       { ... }     # 可选。测试矩阵，省略即 auto
+plugins:    [ ... ]     # 可选。本包声明加载的插件
+hooks:      { ... }     # 可选。生命周期 Hook 绑定
 instances:  [ ... ]     # 可选。有它即为装配
+exports:    { ... }     # 可选。端口重导出、重映射与别名
+segments:   { ... }     # 可选。总线树分段
+links:      [ ... ]     # 可选。跨段连接与转换声明
 ```
 
 ---
@@ -507,6 +512,22 @@ emit:
 
 **生成器类的上游**（先跑它自己的生成器，才有 RTL 或头文件）写 `setup: <任务名>`，指向 `tasks:` 里的那条任务。缺文件时报「它是生成物，先跑 `ran run <包> <任务>`」，**但不代跑**：任务不是隐藏的构建步骤。
 
+#### `generate`：常量模板生成
+
+部分上游（如 CVA6）将配置写在写死的常量包而非 Verilog 参数里。`generate` 按解出的旋钮从模板替换并写出生成物：
+
+```yaml
+generate:
+  - out: build/cva6_config_pkg.sv
+    from: core/include/cv64a6_imafdc_sv39_config_pkg.sv
+    when: { xlen: 64 }
+    syntax: [localparam, field]
+    expose: all
+    set: { XLEN: xlen }
+```
+
+只认 `out`、`from`、`when`、`set`、`syntax`、`expose`、`skip`、`domain` 八个键。`when` 与 `sources`、`test.upstream` 共用同一套条件求值：值可写标量，也可写列表表示成员判定（如 `when: { threadsPerBlock: [1, 2, 4] }`），布尔与整数严格区分。
+
 #### 源码从哪来：五种写法
 
 `rtl`（以及下面各视图里的 `rtl`）是一张条目表，每条是下面五种之一，可以混用：
@@ -969,6 +990,11 @@ diagnostics:
 |:--:|:--|:--:|
 | `XR-WIRE-001` | 引脚驱进来的值，模块里一次也没读 | `error` |
 | `XR-WIRE-002` | 引脚四选一没处置：连接、导出、接成常量、声明不用 | `error` |
+| `XR-WIRE-003` | 展平后顶层以下模块存在未驱动的悬空输入端口 | `error` |
+| `XR-PLUG-001` | 插件加载失败或缺少 `register(registry)` 入口 | `error` |
+| `XR-PLUG-002` | 扩展点注册冲突：同名实现已存在且未声明 override | `error` |
+| `XR-PLUG-003` | 工作流 hook 指向不认识的生命周期事件或无效配置 | `error` |
+| `XR-PLUG-004` | 插件或 hook 试图改写已解出的只读配置 | `error` |
 | `XR-REG-001` | 寄存器接口暴露的方法，实现里没有用到 | `error` |
 | `XR-ADDR-001` | 某个合法配置下两个寄存器占同一个地址 | `error` |
 | `XR-SCHED-001` | 生成 Verilog 时 `bsc` 报出的规则冲突 | `error` |
@@ -1111,3 +1137,32 @@ dt:
 注册表（registry）· 并行 DAG 与增量构建 · 跨包的芯片级旋钮传播（cmake 那种 target 属性传递）· 版本求解的回溯（先只支持精确锁）· `instances` 的条件展开（`for` / `if`）。
 
 这些每一条都有真实用途，但 `gpio` + `soc-mcu` 这条竖切一条都用不上。**等真有 IP 需要，再按各自来源的原名加进来。**
+
+---
+
+## 十、`plugins`、`hooks` 与 `workspace.yaml`
+
+`plugins:` 与 `hooks:` 的完整语法、八类扩展点、十四种生命周期事件及只读配置铁律见 [`plugins.md`](plugins.md)。
+
+`workspace.yaml` 为工作区根清单，顶层只认六个键：
+
+| 键 | 含义 |
+| :--: | :--: |
+| `xirang-workspace` | 格式版本号，当前为 `1` |
+| `members` | 成员包名或通配符列表 |
+| `defaults` | `<包名>.<旋钮>` 工作区级默认值 |
+| `diagnostics` | 工作区级诊断级别覆盖（四层中最底层） |
+| `plugins` | 工作区级加载的插件列表 |
+| `hooks` | 工作区级生命周期 Hook 绑定 |
+| `patch` | 工作区级局部依赖覆盖 |
+
+---
+
+## 十一、v0.3 装配、连接与依赖扩展
+
+- **S1 端点统一与 `exports:`**：废除 `contract.pins` 与 `emit.pins` 双轨，统一为 `endpoints`；`exports:` 支持对子实例或黑盒端口做配置性重导出、重映射与别名。
+- **S2 / S3 流与物理 Profile**：新增 `StreamSrc` / `StreamSnk` 流契约与 `jtag` / `ulpi` / `spi` / `rmii` 等标准物理 Profile。
+- **S4 `connect:` 与 `pipe:` 结构化**：连线只认实例与端点引用、常量接法与显式不用声明，禁止 YAML 内写 BSV 字面量；所有引脚必须满足连接、导出、接常量、声明不用四选一闭合（`XR-WIRE-002`），展平后顶层以下悬空输入报 `XR-WIRE-003`。
+- **S5 `segments:` 与 `links:`**：`segments:` 作为实例树结点表达总线分段，`links:` 声明跨段链接与显式允许转换（`XR-CONV-001/002`、`XR-CDC-001`）。
+- **S6 突发与 ID 契约**：新增 `MemManager` / `MemTarget` 契约，见 `contract.md`。
+- **依赖三键**：`deps` 在 `path:` 与 `git`+`rev` 之外支持 `repo` / `branch` / `ref`，解析出的提交号固化进 `xirang.lock`。

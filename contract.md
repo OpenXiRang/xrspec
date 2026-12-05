@@ -1,4 +1,4 @@
-# 契约规范 v0.2
+# 契约规范 v0.3
 
 IP 不含任何总线代码。它暴露总线中立的契约，绑定发生在集成时。这样加一种总线是加**一个适配器**，而不是在每个 IP 里加一层包装——`N + M` 而不是 `N × M`。
 
@@ -126,3 +126,43 @@ typedef Waist#(aw, dw, 8, 4) MemSub;   // 真实突发与 ID
 `Bit#(0)` 在 BSV 中合法且占 0 位。**用不到的字段在硬件上不存在——不是被优化掉，是根本没生成。**
 
 边界条件：零宽或静态接常量免费；**真的实现通用语义要付钱**。让寄存器外设去走突发地址，实测 +21.6%。所以角色决定字段存不存在，存在了就得实现，不实现就该零宽。
+
+---
+
+## 六、数据流契约：`StreamSrc` 与 `StreamSnk`
+
+无地址、带背压与帧边界的数据面走流契约，语义对齐 AXI4-Stream 的 `tdata` / `tlast` / `tuser`：
+
+```bsv
+typedef struct { t dat; Bool last; Bit#(u) user; } Beat#(type t, numeric type u);
+typedef Get#(Beat#(t, u)) StreamSrc#(type t, numeric type u);
+typedef Put#(Beat#(t, u)) StreamSnk#(type t, numeric type u);
+```
+
+USB、串口、SPI、以太网帧通路通过 `StreamSrc` / `StreamSnk` 直连，不经寄存器总线中转。
+
+---
+
+## 七、存储突发契约：`MemManager` 与 `MemTarget`
+
+带突发长度与事务 ID 的存储访问面（缓存填充、DMA 搬运、GPU 访存）使用 `MemManager` 与 `MemTarget`，不复用无突发单拍的 `RegManager` / `RegTarget`：
+
+```bsv
+typedef struct {
+  Bit#(aw) addr;
+  Bool write;
+  Bit#(dw) wdata;
+  Bit#(TDiv#(dw, 8)) wstrb;
+  Bit#(lenw) len;
+  Bit#(idw) id;
+} MemReq#(numeric type aw, numeric type dw, numeric type lenw, numeric type idw);
+
+typedef struct {
+  Bit#(dw) rdata;
+  Bool last;
+  Bool err;
+  Bit#(idw) id;
+} MemRsp#(numeric type dw, numeric type idw);
+```
+
+`MemManager` 与 `MemTarget` 保持与 `RegManager` / `RegTarget` 相同的扁平举手—授予时序语义，完整 AXI4 通过 `amba` 适配器接入。
