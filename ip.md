@@ -1155,6 +1155,7 @@ dt:
 | `plugins` | 工作区级加载的插件列表 |
 | `hooks` | 工作区级生命周期 Hook 绑定 |
 | `patch` | 工作区级局部依赖覆盖 |
+| `fragments` | 可组合配置片段（`片段名 -> {实例.旋钮: 值}`），经 `--fragment` 按需叠加 |
 
 ---
 
@@ -1166,3 +1167,4 @@ dt:
 - **S5 `segments:` 与 `links:`**：`segments:` 作为实例树结点表达总线分段，`links:` 声明跨段链接与显式允许转换（`XR-CONV-001/002`、`XR-CDC-001`）。
 - **S6 突发与 ID 契约**：新增 `MemManager` / `MemTarget` 契约，见 `contract.md`。
 - **依赖三键与编译序入锁**：`deps` 在 `path:` 与 `git`+`rev` 之外支持 `repo` / `branch` / `ref`（配合 `patch:` 局部覆盖），解析出的提交号与 SV 编译拓扑序（`rtl_order`）固化进 `xirang.lock`。
+- **可组合配置片段（`fragments:`）与引脚表（`pinout:`）**：`ip.yaml` 与 `workspace.yaml` 可声明 `fragments:`，层叠优先级位于 `workspace` 之上、`instance` 之下，来源显式记为 `fragment:<name>`；装配可声明 `pinout: {package, from}`，读取 ECOS `pad-ring.json` 或 `pinout.yaml` 覆盖确定性参考引脚号。
