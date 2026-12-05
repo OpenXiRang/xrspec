@@ -1160,9 +1160,9 @@ dt:
 
 ## 十一、v0.3 装配、连接与依赖扩展
 
-- **S1 端点统一与 `exports:`**：废除 `contract.pins` 与 `emit.pins` 双轨，统一为 `endpoints`；`exports:` 支持对子实例或黑盒端口做配置性重导出、重映射与别名。
+- **S1 端点统一与 `exports:`**：废除 `contract.pins` 与 `emit.pins` 双轨，统一为 `endpoints`；`exports:` 支持列表或 `{pins, tie, unused}` 映射写法，对子实例或黑盒端口做配置性重导出（`as:`）、重映射（`remap:`）与条件导出（`when:`）。
 - **S2 / S3 流与物理 Profile**：新增 `StreamSrc` / `StreamSnk` 流契约与 `jtag` / `ulpi` / `spi` / `rmii` 等标准物理 Profile。
-- **S4 `connect:` 与 `pipe:` 结构化**：连线只认实例与端点引用、常量接法与显式不用声明，禁止 YAML 内写 BSV 字面量；所有引脚必须满足连接、导出、接常量、声明不用四选一闭合（`XR-WIRE-002`），展平后顶层以下悬空输入报 `XR-WIRE-003`。
+- **S4 `connect:` 与 `pipe:` 结构化**：连线只认 `{from, to, when?, desc?}` 与常量接法，禁止 `spec: '0.3'` 下在 YAML 内写裸 BSV 表达式；所有引脚必须满足连接、导出、接常量、声明不用四选一闭合（`XR-WIRE-002`），展平后顶层以下悬空输入报 `XR-WIRE-003`。
 - **S5 `segments:` 与 `links:`**：`segments:` 作为实例树结点表达总线分段，`links:` 声明跨段链接与显式允许转换（`XR-CONV-001/002`、`XR-CDC-001`）。
 - **S6 突发与 ID 契约**：新增 `MemManager` / `MemTarget` 契约，见 `contract.md`。
-- **依赖三键**：`deps` 在 `path:` 与 `git`+`rev` 之外支持 `repo` / `branch` / `ref`，解析出的提交号固化进 `xirang.lock`。
+- **依赖三键与编译序入锁**：`deps` 在 `path:` 与 `git`+`rev` 之外支持 `repo` / `branch` / `ref`（配合 `patch:` 局部覆盖），解析出的提交号与 SV 编译拓扑序（`rtl_order`）固化进 `xirang.lock`。
