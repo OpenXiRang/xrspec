@@ -153,7 +153,9 @@ params:
     desc: 引脚数
 ```
 
-### 布尔与档位旋钮
+### 布尔、档位与整数特性旋钮
+
+`features:` 默认收窄至最小硬件（`bool` / `choice` / 编译期整数位掩码 `int`）；`features:` 里的旋钮在 BSV 侧收进 `<Ip>Cfg` 结构体，保持接口类型签名不变；`params:` 则投影为 BSV 接口数值类型参数 `#(...)`。
 
 ```yaml
 features:
@@ -824,12 +826,14 @@ ecc 的流程里有两步等价比对（综合后、布线后）。它没证完�
 
 ## 七、`deps` —— 依赖
 
-照搬 cargo 的来源模型：
+照搬 cargo 的来源模型，支持版本区间、别名映射（`package:`）、仓库固定（`git:` + `rev`/`ref`/`tag`/`branch` 或 `repo:` + `branch`/`ref`）、本地路径（`path:`）以及从工作区树继承（`workspace: true`）：
 
 ```yaml
 deps:
   hwcore: "^1"
   amba:   { git: "https://github.com/Tape-Out/amba", rev: "a1b2c3d" }
+  my_gpio: { package: gpio, version: "^0.1" }
+  spi:    { workspace: true }
   imsic:  { path: "../imsic" }
 
 patch:
@@ -1144,18 +1148,23 @@ dt:
 
 `plugins:` 与 `hooks:` 的完整语法、八类扩展点、十四种生命周期事件及只读配置铁律见 [`plugins.md`](plugins.md)。
 
-`workspace.yaml` 为工作区根清单，顶层只认六个键：
+`workspace.yaml` 支持 Yocto Poky / QEMU 式的**多层级递归工作区树**（父工作区可嵌套子工作区或纯 IP 层目录，父层同名键覆盖子层，成环报 `XR-WS-001`，缺失报 `XR-WS-002`）：
 
 | 键 | 含义 |
 | :--: | :--: |
 | `xirang-workspace` | 格式版本号，当前为 `1` |
 | `members` | 成员包名或通配符列表 |
+| `workspaces` | 子工作区或纯 IP 层目录路径列表（递归合并为一棵树） |
+| `deps` | 工作区共享依赖声明，供成员包以 `{ workspace: true }` 继承 |
+| `env` | 工作区钉死的环境变量与工具链版本口径 |
 | `defaults` | `<包名>.<旋钮>` 工作区级默认值 |
 | `diagnostics` | 工作区级诊断级别覆盖（四层中最底层） |
 | `plugins` | 工作区级加载的插件列表 |
 | `hooks` | 工作区级生命周期 Hook 绑定 |
 | `patch` | 工作区级局部依赖覆盖 |
 | `fragments` | 可组合配置片段（`片段名 -> {实例.旋钮: 值}`），经 `--fragment` 按需叠加 |
+
+配套工作区、依赖与隔离环境命令：`ran add` / `ran rm`（增删 Cargo 风格依赖）、`ran sync`（同步校验工作区树与锁）、`ran venv`（创建/核对硬件工具链与 PDK 隔离环境，对应 `uv venv`）、`ran x`（在隔离环境中执行命令）、`ran worktree`（集成 `git worktree` 并行多配置综合与独立 venv）、`ran status --tree`（展示递归层树）。
 
 ---
 
