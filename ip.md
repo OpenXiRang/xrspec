@@ -1168,3 +1168,4 @@ dt:
 - **S6 突发与 ID 契约**：新增 `MemManager` / `MemTarget` 契约，见 `contract.md`。
 - **依赖三键与编译序入锁**：`deps` 在 `path:` 与 `git`+`rev` 之外支持 `repo` / `branch` / `ref`（配合 `patch:` 局部覆盖），解析出的提交号与 SV 编译拓扑序（`rtl_order`）固化进 `xirang.lock`。
 - **可组合配置片段（`fragments:`）与引脚表（`pinout:`）**：`ip.yaml` 与 `workspace.yaml` 可声明 `fragments:`，层叠优先级位于 `workspace` 之上、`instance` 之下，来源显式记为 `fragment:<name>`；装配可声明 `pinout: {package, from}`，读取 ECOS `pad-ring.json` 或 `pinout.yaml` 覆盖确定性参考引脚号。
+- **多地址空间（`space:`/`bar:`/`bdf:`）与逐脚能力画像（`pinProfile:`/`pins:`）**：装配实例可声明地址空间（默认 `mmio`，支持 `pcie` 等，按 `(space, bar)` 独立校验重叠）、显式引脚分配 `pins:`（与未绑定引脚的自动分配共存）以及 `pinProfile:`（按脚或按组声明 `out`/`in`/`bidir`/`adc`/`dac`/`irq`/`od`/`deb`，展开为编译期掩码与 `numPins`）；导出目标完整覆盖 `dts`、`dtb`、`fdt`、`its` 与 `fit`。
