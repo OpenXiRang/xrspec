@@ -1178,3 +1178,26 @@ dt:
 - **依赖三键与编译序入锁**：`deps` 在 `path:` 与 `git`+`rev` 之外支持 `repo` / `branch` / `ref`（配合 `patch:` 局部覆盖），解析出的提交号与 SV 编译拓扑序（`rtl_order`）固化进 `xirang.lock`。
 - **可组合配置片段（`fragments:`）与引脚表（`pinout:`）**：`ip.yaml` 与 `workspace.yaml` 可声明 `fragments:`，层叠优先级位于 `workspace` 之上、`instance` 之下，来源显式记为 `fragment:<name>`；装配可声明 `pinout: {package, from}`，读取 ECOS `pad-ring.json` 或 `pinout.yaml` 覆盖确定性参考引脚号。
 - **多地址空间（`space:`/`bar:`/`bdf:`）与逐脚能力画像（`pinProfile:`/`pins:`）**：装配实例可声明地址空间（默认 `mmio`，支持 `pcie` 等，按 `(space, bar)` 独立校验重叠）、显式引脚分配 `pins:`（与未绑定引脚的自动分配共存）以及 `pinProfile:`（按脚或按组声明 `out`/`in`/`bidir`/`adc`/`dac`/`irq`/`od`/`deb`，展开为编译期掩码与 `numPins`）；导出目标完整覆盖 `dts`、`dtb`、`fdt`、`its` 与 `fit`。
+---
+
+## 十二、v1.0 工业级全域补齐
+
+### 多时钟、复位、可测性与递归子系统
+
+- **`clocks:` / `resets:` / `dft:`**：IP 清单显式声明多时钟域（`bus`/`func`/`phy`/`ext`、频率范围、异步组）、复位策略与扫描旁路契约，配合 `rcu`/`pmu` 自动投影至 `.dts` 与 `.sdc`。
+- **条件端点 `when:`**：`contract.irq` 与 `emit[].pins`（含 `stream`、`dma`、`padCtl`）支持 `when:` 条件切面，特性关闭时连端口一并消去。
+- **`bus: neutral` 递归子系统**：装配清单声明 `bus: neutral` 或作为父装配实例挂载时，生成暴露 `RegTarget`（窗口 `size` 自动包络）、`MemManager`、`Stream` 与汇总 `irqs` 的总线中立子系统。
+- **声明式路由**：装配支持 `irq_ctrl:` 与 `dma_ctrl:` / `dmas:`，自动连接外设中断与 DMA 请求并同源投影至设备树与 C/SVD。
+- **视图扩展**：构造视图统一为 `rtl | sim | fpga | syn`（`XR-VIEW-001`），其中 `fpga` 映射板级 BRAM/PLL/IO，`syn` 映射 ICS55 硬宏与 `mkTechCg`。
+- **workspace 编排**：`workspace.yaml` 支持工作区级 `tasks:` 编排（跨仓构建、BSP 导出、固件编译与联仿）。
+
+### 诊断码对齐与新增门禁
+
+- **转换与序门禁**：`XR-CONV-001`（协议异构未声明 `bridge`）、`XR-CONV-002`（位宽异构未声明 `width`）、`XR-CONV-003`（突发/原子性降级未声明 `downgrade`）、`XR-CDC-001/002`（跨钟未同步）、`XR-DFT-001`（未旁路内部时钟复位）、`XR-ORD-001`（跨面完成序违例）。
+- **供应链与引脚门禁**：`XR-SRC-005`（源码含 CRLF 毒化锁）、`XR-DEP-006`（叶子误写总线依赖）、`XR-PIN-001/002`（引脚冲突或方向与焊盘单元不符）、`XR-LIC-001`（四档流片许可证防火墙拦截）、`XR-MAT-001`（成熟度与实测证据不符）。
+- **机器诊断输出**：全局支持 `--format text | json | sarif`。
+
+### 导出目标与 CLI 全集
+
+- **新增导出目标（`ran export -f`）**：`ipxact`（默认 **IEEE 1685-2022** Component + Design）、`ipxact-2014`（IEEE 1685-2014 兼容）、`sdc`（含格雷码 `set_max_delay`/`set_bus_skew`）、`xdc` / `lpf` / `pcf`（FPGA 约束）、`upf`、`bsdl`、`ld`（含 `_stack` 堆边界）、`bsp`、`datasheet`、`kicad-sch`。
+- **新增与强化命令**：`ran vendor` + `sync --offline`、`ran update`、`ran audit`、`ran reprotest`、`ran pinout [--freeze]`、`ran clean`、`ran schema`、`ran dse`、`ran tree -i`、`ran new --from-rdl|--from-ipxact|--from-svd|--from-flist`、`ran test -j <N> -k -l <load>`。

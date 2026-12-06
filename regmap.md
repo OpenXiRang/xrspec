@@ -1,4 +1,4 @@
-# `regmap.yaml` 规范 v0.2.3
+# `regmap.yaml` 规范 v1.0
 
 寄存器表。语义内核沿用 **SystemRDL 2.0，属性名原样不改**；YAML 只是载体。引申的部分是 feature 门控与存储块。范式取 OpenAPI 3 与 JSON Schema 的关系——不重造语义，只添加。
 
@@ -336,3 +336,20 @@ SystemRDL 2.0 没有对应的属性，`sw`、`hw`、`onwrite`、`precedence` 都
 ### 一致性测试是生成出来的
 
 `xirang gen --tb` 从 `regmap.yaml` 生成寄存器一致性测试：写全一读回可写位的掩码、写全零读回零、关掉的特性位读回零，带 `legal` 的字段写非法值不被收下（见八之四）。**类型检查看的是能不能建，调度门禁看的是会不会卡，这一道看的是读写对不对**——而生成的译码、掩码、字段落位正是最容易悄悄错的那部分。
+---
+
+## 十、v1.0 工业级补完（SystemRDL 2.0 全集、自发现头与中断测试注入）
+
+### SystemRDL 2.0 扩展属性与原生 `.rdl` 互斥输入
+
+- **`onwrite` 完整语义**：除 `woclr` 外，补齐 `woset`（写 1 置位，用于 `IRQ_SET`/`GPIO_SET`）、`wot`（写 1 翻转）、`wzs`（写 0 置位）、`wzc`（写 0 清零）。
+- **单拍与硬件清零**：补齐 `singlepulse: true`（写 1 产生单拍脉冲后自动归零）、`hwclr: true`、`counter: true`。
+- **动态写保护锁**：支持 `swwe: <字段>` / `swwel: <字段>`，标准化表达 `wdt`、`rcu`、`pmu`、`pinmux`、`iopmp` 的 `KEY` / `LOCK` 写入门控。
+- **结构化复用与枚举**：补齐 `encode`（强类型枚举，同源生成 BSV enum / C enum / SVD / IP-XACT 枚举表）与 `regfile`（嵌套通道寄存器块复用），以及 `reg_shift` / `reg_io_width` 兼容对齐属性。
+- **原生 `.rdl` 输入**：包内允许使用原生 `regmap.rdl` 替代 `regmap.yaml`（经 MIT 许可 `systemrdl-compiler` 编译入统一 IR），**二者互斥**以保证单一真相源。
+
+### 停顿安全、自发现三元组与五寄存器标准中断块
+
+1. **停顿安全副作用**：`onread`（`rclr`/`rset`）与 `swacc`（FIFO 弹出）只在总线请求被接受当拍（`valid && ready`）单次触发，响应停顿期间绝不重入。
+2. **零触发器自发现头**：原生外设固定在基址末尾提供纯组合常量只读寄存器：`0xF4 ARCH_ID`（JEP106 厂商与 IP 编号）、`0xF8 CAP`（编译期能力掩码）、`0xFC VERSION`。
+3. **五寄存器中断块**：原生外设标准中断块采用 `IRQ_RAW`、`IRQ_EN`、`IRQ_STS`、`IRQ_CLR`（`woclr`）与 **`IRQ_SET`（`woset` 软件测试注入）**，驱动 CI 无需外部飞线即可验证全链路中断。

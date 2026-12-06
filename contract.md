@@ -131,38 +131,81 @@ typedef Waist#(aw, dw, 8, 4) MemSub;   // 真实突发与 ID
 
 ## 六、数据流契约：`StreamSrc` 与 `StreamSnk`
 
-无地址、带背压与帧边界的数据面走流契约，语义对齐 AXI4-Stream 的 `tdata` / `tlast` / `tuser`：
+无地址、带背压与帧边界的数据面走扁平零开销流契约（全部方法 `always_ready`，无 `Get`/`Put` 隐式队列开销），语义对齐 AXI4-Stream 的 `tdata` / `tkeep` / `tlast` / `tuser`：
 
 ```bsv
-typedef struct { t dat; Bool last; Bit#(u) user; } Beat#(type t, numeric type u);
-typedef Get#(Beat#(t, u)) StreamSrc#(type t, numeric type u);
-typedef Put#(Beat#(t, u)) StreamSnk#(type t, numeric type u);
+typedef struct {
+  Bit#(dw) data;
+  Bit#(kw) keep;
+  Bool     last;
+  Bit#(uw) user;
+} BeatU#(numeric type dw, numeric type kw, numeric type uw) deriving (Bits, Eq, FShow);
+
+typedef BeatU#(dw, kw, 0) Beat#(numeric type dw, numeric type kw);
+
+interface StreamSrc#(numeric type dw, numeric type kw);
+  (* always_ready *) method Bool           valid;
+  (* always_ready *) method Beat#(dw, kw)   data;
+  (* always_ready, always_enabled *) method Action ready(Bool r);
+endinterface
+
+interface StreamSnk#(numeric type dw, numeric type kw);
+  (* always_ready, always_enabled *) method Action beat(Bool v, Beat#(dw, kw) b);
+  (* always_ready *) method Bool ready;
+endinterface
 ```
 
-USB、串口、SPI、以太网帧通路通过 `StreamSrc` / `StreamSnk` 直连，不经寄存器总线中转。
+`uw=0` 时 `user` 占 0 位不生成硬件；需携带帧起始、错误或通道号（`dvp`、`lcdc`、`emac`、`i2s`）时使用 `BeatU#(dw, kw, uw)`。USB、串口、SPI、以太网帧通路通过 `mkStreamConnect` / `mkStreamSkid` / `mkStreamFifo` / `mkStreamCdc` / `mkStreamGearbox` 直连，不经寄存器总线中转。
 
 ---
 
 ## 七、存储突发契约：`MemManager` 与 `MemTarget`
 
-带突发长度与事务 ID 的存储访问面（缓存填充、DMA 搬运、GPU 访存）使用 `MemManager` 与 `MemTarget`，不复用无突发单拍的 `RegManager` / `RegTarget`：
+带突发长度、事务 ID、原子排他与保护属性的存储访问面（缓存填充、DMA 搬运、NPU/GPU 访存）使用 `MemManager` 与 `MemTarget`：
 
 ```bsv
 typedef struct {
-  Bit#(aw) addr;
-  Bool write;
-  Bit#(dw) wdata;
+  Bit#(aw)           addr;
+  Bool               write;
+  Bit#(dw)           wdata;
   Bit#(TDiv#(dw, 8)) wstrb;
-  Bit#(lenw) len;
-  Bit#(idw) id;
-} MemReq#(numeric type aw, numeric type dw, numeric type lenw, numeric type idw);
+  Bit#(8)            len;     // 突发拍数 - 1（0 表示单拍）
+  Bit#(3)            size;    // log2(字节数)
+  Bit#(2)            burst;   // 0=FIXED, 1=INCR, 2=WRAP
+  Bit#(iw)           id;
+  Bool               last;
+  Bool               lock;    // 排他访问（LR/SC / AXI4 AxLOCK）
+  Bit#(5)            amo;     // 原子操作码（不用时归零）
+  Bit#(3)            prot;    // 特权/安全/指令保护属性
+  Bit#(4)            cache;   // 缓存属性
+} MemReq#(numeric type aw, numeric type dw, numeric type iw) deriving (Bits, FShow);
 
 typedef struct {
   Bit#(dw) rdata;
-  Bool last;
-  Bool err;
-  Bit#(idw) id;
-} MemRsp#(numeric type dw, numeric type idw);
+  Bool     err;
+  Bool     last;
+  Bit#(iw) id;
+  Bool     excl;              // 排他成功标志（EXOKAY）
+} MemRsp#(numeric type dw, numeric type iw) deriving (Bits, FShow);
 ```
 
-`MemManager` 与 `MemTarget` 保持与 `RegManager` / `RegTarget` 相同的扁平举手—授予时序语义，完整 AXI4 通过 `amba` 适配器接入。
+`MemManager` 与 `MemTarget` 保持与 `RegManager` / `RegTarget` 相同的扁平举手—授予时序语义；多主控原子排他由 `hwcore` `mkExclMonitor` 裁决，完整 AXI4/AXI5/TL-UH 通过对应适配器接入。
+
+---
+
+## 八、工业级补充契约（v1.0）
+
+### 跨平面完成序铁律（`XR-ORD-001`）
+
+凡同时拥有主动写口（`MemManager` / `StreamSrc`）与事件中断口（`irq`）的 IP（如 `dma`、`emac`、`sdhci`、`usb2`、`crypto`、`npu`），**必须在目标端返回写完成应答（`rspValid && last`）之后才可置位完成状态与 `irq`**。严禁在写请求刚发出时提前报中断，否则核侧 ISR 会读到尚未落盘的旧内存。
+
+### 零等待包装 `asTarget` 与总线超时保护 `mkRegTimeout`
+
+- **`asTarget`**：将零等待 `RegIf` 包成 `RegTarget` 时，必须带 1 拍应答保持寄存器，确保发起方在被阻塞期间不丢应答。
+- **`mkRegTimeout`**：在慢总线或片外从机边界提供可配置超时周期数；超时未回 `rspValid` 时自动向上游返回 `err: True`（映射 `PSLVERR`/`SLVERR`）并置位超时标志，防止单外设挂死拖垮整颗 CPU。
+
+### 时钟复位、可测性与焊盘控制契约
+
+- **`DftIfc`**：包含 `scan_mode`、`scan_en`、`rst_bypass`、`mbist_en`；综合视图下所有内部衍生复位与门控时钟（`ClkRst.bsv` 的 `mkRstSync`、`mkTechCg`、`mkClkMux`）必须受 `DftIfc` 旁路控制（`XR-DFT-001`）。
+- **`PadCtl#(n)`**：工艺无关焊盘控制接口（`ie`、`oe`、`od`、`pu`、`pd`、`schmitt`、`ds`、`analog`），对齐 `pinmux` 与 `pdk` 焊盘单元，不泄漏工艺原语名进叶子 IP。
+
