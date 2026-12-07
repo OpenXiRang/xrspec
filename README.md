@@ -1,23 +1,39 @@
-# xrspec
+<div align="center">
 
-Tape-Out 的 IP 元数据与寄存器规范。
+<h1>xrspec</h1>
 
-![spec](https://img.shields.io/badge/spec-v0.3.0-blue) ![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0%20OR%20MulanPSL--2.0-blue)
+<a href="#versioning"><img alt="spec" src="https://img.shields.io/badge/spec-v0.3.0-4C6A92?style=flat-square"></a>
+<a href="LICENSE-MIT"><img alt="MIT" src="https://img.shields.io/badge/MIT-5E81AC?style=flat-square"></a>
+<a href="LICENSE-APACHE"><img alt="Apache-2.0" src="https://img.shields.io/badge/Apache--2.0-6D8CB5?style=flat-square"></a>
+<a href="LICENSE-MULAN"><img alt="MulanPSL-2.0" src="https://img.shields.io/badge/MulanPSL--2.0-8FC6D6?style=flat-square"></a>
 
-| 文档 | 写了什么 |
-| :--: | :--: |
-| [`ip.md`](ip.md) | 身份 · 契约签名 · 旋钮与约束 · 面积价目表 · 交付形态 · 依赖 · 装配 |
-| [`regmap.md`](regmap.md) | 寄存器与字段语义 · feature 门控 · 存储块 |
-| [`contract.md`](contract.md) | 契约形态 · 选用规则 · 流与存储突发契约 |
-| [`plugins.md`](plugins.md) | 插件发现 · 八类扩展点 · 工作流 Hook 生命周期 |
-| [`maturity.md`](maturity.md) | 五档成熟度，及与 ECOS 目录词汇的映射 |
+<sub>Hardware IP manifest, register map, and contract specification for Tape-Out.</sub>
 
-语义取自 SystemRDL 2.0、kconfiglib、cargo 与 ECOS，只在留白处引申。
+</div>
 
-## 版本
+<hr>
 
-`ip.yaml` 的 `spec:` 字段声明遵循哪一版。当前 v0.3.0，语义破坏进 minor，加字段进 patch。
+<h3>Documents</h3>
 
-## 许可证
+<div align="center">
+<table>
+<tr><th align="center" valign="middle"><small>Document</small></th><th align="center" valign="middle"><small>Scope</small></th></tr>
+<tr><td align="center" valign="middle"><small><a href="ip.md"><code>ip.md</code></a></small></td><td align="center" valign="middle"><small>Identity, contracts, parameters, area tables, emission targets, dependencies, and assembly</small></td></tr>
+<tr><td align="center" valign="middle"><small><a href="regmap.md"><code>regmap.md</code></a></small></td><td align="center" valign="middle"><small>Register and field semantics, feature gating, and memory blocks</small></td></tr>
+<tr><td align="center" valign="middle"><small><a href="contract.md"><code>contract.md</code></a></small></td><td align="center" valign="middle"><small>Control, streaming, and burst memory interface contracts</small></td></tr>
+<tr><td align="center" valign="middle"><small><a href="plugins.md"><code>plugins.md</code></a></small></td><td align="center" valign="middle"><small>Plugin discovery, extension points, and workflow lifecycle hooks</small></td></tr>
+<tr><td align="center" valign="middle"><small><a href="maturity.md"><code>maturity.md</code></a></small></td><td align="center" valign="middle"><small>Five-tier maturity progression and promotion criteria</small></td></tr>
+</table>
+</div>
 
-任选其一：[MIT](LICENSE-MIT) · [Apache 2.0](LICENSE-APACHE) · [木兰宽松许可证 第2版](LICENSE-MULAN)
+<hr>
+
+<h3 id="versioning">Versioning</h3>
+
+Each repository declares compliance via `spec:` in `ip.yaml` (currently `0.3`). Breaking semantic changes increment the minor version; additive fields increment the patch version.
+
+<hr>
+
+<h3>License</h3>
+
+Licensed under [MIT](LICENSE-MIT), [Apache-2.0](LICENSE-APACHE), or [MulanPSL-2.0](LICENSE-MULAN).
