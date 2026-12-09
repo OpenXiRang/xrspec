@@ -1,6 +1,6 @@
-# 插件与工作流 Hook 规范
+# 插件与工作流 Hook 规范 v2.0
 
-息壤通过统一注册表 `xirang_core.ext.Registry` 对外开放八类扩展点与十四种工作流生命周期事件。内建实现与用户自定义插件共用同一套接口。
+息壤通过统一注册表 `xirang_core.ext.Registry` 对外开放十一类扩展点与十四种工作流生命周期事件。内建实现与用户自定义插件共用同一套接口。
 
 ## 不可变约束
 
@@ -30,17 +30,20 @@ hooks:
     - { plugin: custom_guard, when: { target: [fpga, asic] } }
 ```
 
-## 八类一等扩展点
+## 十一类一等扩展点
 
 | 扩展点 | 注册方法 | 用途 |
 | :--: | :--: | :--: |
-| `driver` | `register_driver` | 新增构建与测试矩阵驱动 |
+| `driver` | `register_driver` | 新增 HCL/HDL 编译驱动（支持十一类一等语言与混编图） |
 | `bus` | `register_bus` | 新增总线绑定器与引脚契约 |
 | `profile` | `register_profile` | 新增黑盒协议接口映射与适配器 |
+| `fabric` | `register_fabric` | 新增片上互连织物实现与拓扑求解器（`xbar`/`noc`/`bridge`） |
+| `socket` | `register_socket` | 新增分级核、加速器、子系统与芯粒插座适配 |
+| `target` | `register_target` | 新增物理目标与 PDK/FPGA/仿真提供者（绑定 `TechABI` 与 `PriceABI`） |
 | `exporter` | `register_exporter` | 新增 `ran export -f <格式>` 目标 |
-| `importer` | `register_importer` | 新增 `ran config import` 格式读入器 |
-| `backend` | `register_backend` | 新增综合、仿真或前端工具适配 |
-| `check` | `register_check` | 新增静态或矩阵诊断检查函数 |
+| `importer` | `register_importer` | 新增外部工程或生态目录导入器 |
+| `backend` | `register_backend` | 新增综合、仿真或形式化工具适配 |
+| `check` | `register_check` | 新增静态、形式化或矩阵诊断检查函数 |
 | `hook` | `register_hook` | 绑定生命周期事件回调 |
 
 同名扩展点默认禁止静默覆盖，重复注册报 `XR-PLUG-002`；仅当显式传入 `override=True` 时允许替换。
@@ -63,7 +66,7 @@ hooks:
 
 ## 工具查看与诊断
 
-- `ran doctor --plugins`：列出已加载插件与八类扩展点的注册明细。
+- `ran doctor --plugins`：列出已加载插件与十一类扩展点的注册明细。
 - 诊断号：`XR-PLUG-001`（加载失败）、`XR-PLUG-002`（注册冲突）、`XR-PLUG-003`（事件或配置无效）、`XR-PLUG-004`（试图改写只读配置）。
 
 ## 反例判据

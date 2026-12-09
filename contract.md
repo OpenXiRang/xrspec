@@ -1,4 +1,4 @@
-# 契约规范 v0.3
+# 契约规范 v2.0
 
 IP 不含任何总线代码。它暴露总线中立的契约，绑定发生在集成时。这样加一种总线是加**一个适配器**，而不是在每个 IP 里加一层包装——`N + M` 而不是 `N × M`。
 
@@ -207,5 +207,64 @@ typedef struct {
 ### 时钟复位、可测性与焊盘控制契约
 
 - **`DftIfc`**：包含 `scan_mode`、`scan_en`、`rst_bypass`、`mbist_en`；综合视图下所有内部衍生复位与门控时钟（`ClkRst.bsv` 的 `mkRstSync`、`mkTechCg`、`mkClkMux`）必须受 `DftIfc` 旁路控制（`XR-DFT-001`）。
-- **`PadCtl#(n)`**：工艺无关焊盘控制接口（`ie`、`oe`、`od`、`pu`、`pd`、`schmitt`、`ds`、`analog`），对齐 `pinmux` 与 `pdk` 焊盘单元，不泄漏工艺原语名进叶子 IP。
+- **`PadCtl#(n)`**：工艺无关焊盘控制接口（`ie`、`oe`、`od`、`pu`、`pd`、`schmitt`、`ds`、`analog`），对齐 `pinmux` 与 `TechPad` 焊盘单元，不泄漏工艺原语名进叶子 IP。
+
+---
+
+## `xrabi` 三子层细腰体系
+
+正式 v3 将抽象细腰收束于 `L1 xrabi`，按「通道原语 -> 协议与物理面 -> 角色插座」三层逐级收敛。
+
+### 子层 1A：三档分级通道代数 `ChanABI`
+
+保留简单外设 `1x` 零等待低面积特性，同时为复杂通路提供弹性与信用流统一函子：
+
+```haskell
+class ZeroWaitChan c req rsp | c -> req rsp where
+  access :: c -> req -> ActionValue rsp
+
+class ElasticChan c t | c -> t where
+  canEnq :: c -> Bool
+  enq    :: c -> t -> Action
+  canDeq :: c -> Bool
+  first  :: c -> t
+  deq    :: c -> Action
+
+class CreditChan c t (vc :: #) | c -> t vc where
+  sendFlit :: c -> Bit#(TLog#(vc)) -> t -> Action
+  retCred  :: c -> Bit#(TLog#(vc)) -> Action
+```
+
+`ZeroWaitChan ⊂ ElasticChan ⊂ CreditChan` 与 `SysAtom`（锁、屏障、事务原子）共同构成 `L2` 四大微原语仓（`xrmath`、`xrchan`、`xrtrust`、`xrphy`）的唯一契约基底；跨时钟域 `mkChanCdc`、降泡 `mkChanSkid`、切点 `mkChanCut` 与轮转仲裁只实现并证明一次。
+
+### 子层 1B：八平面包含格与 `TechABI` 六物理插座
+
+| 平面 | 接口成员 | 典型用途 |
+| :--: | :--: | :--: |
+| 事务包含格 | `StreamIf ⊂ RegIf ⊂ RegTarget ⊂ MemIf ⊂ CohIf` | 流、零等待寄存器、多拍目标、突发原子、全一致性缓存 |
+| 正交片间平面 | `D2DIf` | UCIe / BoW 2.5D 与 3D 芯粒互连隧道 |
+| 正交事件平面 | `EventIf` | 中断向量、`MSI` 与双轨告警对 `AlertPair` |
+| 正交系统平面 | `SysIf` | 时钟门控、复位、功耗状态与可测性 `DftIfc` |
+| 正交引脚平面 | `PadIf` | `PadCtl` 与片外物理管脚协议视图 |
+| 物理目标插座 | `TechSram` \| `TechPad` \| `TechClk` \| `TechPwr` \| `TechPhy` \| `TechFlow` | 解耦具体 PDK / FPGA / 仿真模型的 `TechABI` 六插座 |
+
+依据 **`XR-DIP-001`**，任何 `L4` 硅片组件仓在生产 `deps:` 中不得直接依赖总线协议仓（`amba`、`tilelink`、`wishbone`、`obi`、`avalon`、`ucie`），总线扁平化与对比验证适配器一律移入 `dev_deps:`。
+
+### 子层 1C：分级角色插座与多语言原生接口头
+
+- **分级角色插座 `SocketABI`**：`CoreSocket` 按复杂度分三档——`Tier-M`（微核零额外门开销）、`Tier-A`（应用核突发与原子访存）、`Tier-S`（超标量多核原生 `CohIf` 与紧耦合通道 `RoCC`/`CV-X-IF`/`HWPE`）；并辅以 `AccelSocket`、`DeviceSocket`、`SubsysSocket` 与 `DieSocket`，对齐 `tile -> die -> package` 三级空间层级。
+- **全语言同源接口头 `PolyglotABI`**：`XIR-ABI` 从同一份契约同步投影为 **BH/BSV** `interface`、**SystemVerilog** `interface + modport`、**Verilog** 扁平端口头、**VHDL-2008/2019** `record + view`、**Chisel/SpinalHDL** `Bundle`、**Amaranth** `Signature` 与 **CIRCT/ESI** 外部模块声明，使十一类 HCL/HDL 共享零胶水集成语义。
+
+---
+
+## 形式化时序切点、无死锁分层与因果序法则
+
+| 规范号 | 形式化不变式与静动态判据 | 工程根治对象 |
+| :--: | :--: | :--: |
+| `XR-SCHED-001` | 发起方自 `valid` 举手拍起稳态保持请求直到握手成功；`valid` 严禁组合依赖对端 `ready` | 根治反压组合环与中途撤回请求 |
+| `XR-SCHED-002` | `RegTarget`/`MemTarget` 内核状态仅允许由唯一终端规则更新，接口方法只驱动无冲突连线 | 根治多规则读写冲突导致的静默锁死 |
+| `XR-SCHED-003` | 对端口暴露两比特组合依赖签名 $\sigma = (\text{req}\to\text{rdy}, \text{req}\to\text{rsp})$；求解器对实例连接图做有向环检测并强制插入最小切点集（`mkChanCut`/`mkStreamSkid`） | 在编译求解期跨语言根治单测全绿、装进 SoC 才出现的 `G0021` 调度环 |
+| `XR-ORD-001` | 具备主动写口与中断口的 IP，须在对端返回写完成应答后方能置位完成态与触发中断 | 根治核侧 ISR 读到尚未落盘的旧内存 |
+| `XR-ORD-002` | 多通道读写混行引擎与 `DOORBELL` 事件之间须显式插入写入完成栅栏（Fence） | 根治门铃先于 DMA 描述符写落盘导致的伪中断竞态 |
+| `XR-NOC-001` | 片上网络通道依赖图无环且严格满足消息类虚通道偏序：`Req < Resp`（非一致至少 2 VC）或 `Req < Probe < Grant < Finish`（一致 3–5 VC），接收端无条件排空响应流 | 在架构级数学根治协议级请求-响应互锁死锁 |
 

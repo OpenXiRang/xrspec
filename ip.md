@@ -1,4 +1,4 @@
-# `ip.yaml` 规范 v0.3.0
+# `ip.yaml` 规范 v2.0
 
 一个包一份 `ip.yaml`。它同时承担两件事：**描述这个包**（契约、旋钮、依赖、面积），以及在带 `instances:` 时**描述一次装配**。叶子 IP 与整颗 SoC 用的是同一份 schema，只差有没有 `instances:` 段。
 
@@ -11,21 +11,33 @@
 ```yaml
 name: gpio
 version: 0.1.0          # 本包 semver
-spec: "0.1"             # 遵循的本规范版本
-kind: ip                # ip | library，省略即 ip
+spec: "2.0"             # 遵循的本规范版本（兼容 0.3 / 1.0）
+kind: ip                # ip | library | target，省略即 ip
+mode: waist             # universal（通用无绑定）| waist（细腰语义）
 
 identity:   { ... }     # 身份与目录元数据，对齐 ECOS
-contract:   { ... }     # 契约签名
-params:     { ... }     # 数值旋钮
-features:   { ... }     # 布尔与档位旋钮
+contract:   { ... }     # 契约签名（universal 模式可省）
+params:     { ... }     # 数值旋钮（投影为 #(...)）
+features:   { ... }     # 布尔、档位与整数特性旋钮（投影为 Cfg）
 constraints: [ ... ]    # 跨旋钮约束
 guards:     [ ... ]     # 条件取值域
 profiles:   { ... }     # 档位：一组默认值
 chip:       { ... }     # 芯片级旋钮的初值（只有装配能写）
 asic:       { ... }     # 可选。流片交付：顶层契约、payload 位、主频、ecc 预设
-area:       { ... }     # 面积基线与模型
+area:       { ... }     # 兼容历史的内嵌面积模型（v2.0 推荐剥离至 price/<target>.yaml）
+cost_basis: { ... }     # 可选。工艺无关结构成本基向量
 emit:       [ ... ]     # 交付形态
-deps:       { ... }     # 依赖
+deps:       { ... }     # 生产依赖（禁止叶子直连总线协议仓）
+dev_deps:   { ... }     # 测试与包装层专用依赖（可引用总线绑定与验证仓）
+provides:   [ ... ]     # 可选。声明提供的能力或 TechABI 插座
+requires:   [ ... ]     # 可选。声明所需能力或 TechABI 插座
+providers:  { ... }     # 可选。物理目标绑定选择
+target:     simbehav    # 可选。默认激活的物理目标提供者
+price:      ...         # 可选。指定 PriceABI 目标计价路径或清单
+fabric:     { ... }     # 可选。片上互连织物规格（xbar / noc / bridge）
+socket:     { ... }     # 可选。角色插座规格（Tier-M/A/S CoreSocket 等）
+sched:      { ... }     # 可选。端口两比特组合依赖签名 sigma（XR-SCHED-003）
+noc:        { ... }     # 可选。NoC 虚通道消息类分层配置（XR-NOC-001）
 test:       { ... }     # 可选。测试矩阵，省略即 auto
 plugins:    [ ... ]     # 可选。本包声明加载的插件
 hooks:      { ... }     # 可选。生命周期 Hook 绑定
@@ -43,18 +55,19 @@ links:      [ ... ]     # 可选。跨段连接与转换声明
 
 | `kind` | 会被例化 | 有契约 / 寄存器 / 面积 | 例 |
 |:--|:--:|:--:|:--|
-| **`ip`** | 是 | 是 | `gpio` `uart` `hart`；带 `instances:` 的即装配 |
-| **`library`** | **否** | **否** | `hwcore` `amba` `bridge` |
+| **`ip`** | 是 | 是 | `gpio`、`uart`、`rvcore`；带 `instances:` 的即装配 |
+| **`library`** | **否** | **否** | `xrabi`、`xrmath`、`xrchan`、`amba` |
+| **`target`** | **否** | 仅目标供给与 `PriceABI` | `pdkics55`、`pdksky130`、`fpgatarget`、`simbehav` |
 
 ```yaml
-name: hwcore
+name: xrchan
 kind: library
-lang: bsv          # bsv | bh | verilog | vhdl | sv | chisel | spinal，省略即 bsv
+lang: [bsv, bh]    # 支持 11 类一等 HCL/HDL 及其混编序列
 ```
 
-**库包只贡献源码**：工具把它的源目录加进编译搜索路径，仅此而已。它不进地址图、不算面积、不出现在装配层次里。
+**库包只贡献源码**：工具把它的源目录加进编译搜索路径，仅此而已。它不进地址图、不出现在装配层次里。
 
-**语言不限于 BSV。** 规范对源语言是开放的——Verilog、VHDL、SystemVerilog、Chisel、SpinalHDL 都可以，用 `lang:` 声明，工具按语言选对应的编译前端。**当前实现只支持 BSV 与 BH**，其余语言的前端等到真有包需要时再接。
+**十一语言一等公民与无损混编（`B2 PolyglotABI`）**：规范与工具链全面支持 `bsv`、`bh`、`verilog`、`sv`、`vhdl`、`chisel`、`spinal`、`veryl`、`amaranth`、`clash`、`circt`；支持任意混合列表 `lang: [sv, chisel, bsv]` 的多驱动编译图，并由 `XIR-ABI` 同源生成各语言原生接口头。
 
 我们自己写的 IP **在 BSV 与 BH 之间按 IP 择优**：看哪一种更适合这个 IP 的功能与特性，哪一种更易读、更好组件化与参数化。两者同一个编译器、同一套语义，只是语法不同。
 
@@ -82,7 +95,7 @@ lang: [bsv, bh]
 
 `instances[].of` 指向库包同样报错。
 
-> 工艺数据（`pdk`）不写 `ip.yaml`。它既不是 IP 也不是源码库，是**数据**，走专门的读取路径进层叠的最底层。
+> 物理目标数据与工艺宏映射使用独立 `kind: target` 仓（如 `pdkics55`、`pdksky130`、`fpgatarget`、`simbehav`），通过 `TechABI` 与 `PriceABI`（`price/<target>.yaml`）接入，见 [`tech.md`](tech.md)。
 
 ---
 
@@ -91,7 +104,7 @@ lang: [bsv, bh]
 ```yaml
 identity:
   uid: ip-000042              # ECOS 目录编号；未收录时省略
-  slug: gpio-tapeout-bsv
+  slug: gpio-openxirang-bsv
   display_name: Configurable GPIO
   summary: Bus-neutral GPIO with a measured area price on every feature.
   summary_zh: 总线中立的通用 IO，每个特性都带实测面积价格。
@@ -102,7 +115,7 @@ identity:
   integration_profile: [apb4-slave]
   maturity: simulated         # 见 maturity.md
   links:
-    repository: https://github.com/Tape-Out/gpio
+    repository: https://github.com/OpenXiRang/gpio
   upstream: { ... }           # 仅收编第三方时出现
   tracking: { ... }
 ```
@@ -831,7 +844,8 @@ ecc 的流程里有两步等价比对（综合后、布线后）。它没证完�
 ```yaml
 deps:
   hwcore: "^1"
-  amba:   { git: "https://github.com/Tape-Out/amba", rev: "a1b2c3d" }
+dev_deps:
+  amba: { git: "https://github.com/OpenXiRang/amba", rev: "a1b2c3d" }
   my_gpio: { package: gpio, version: "^0.1" }
   spi:    { workspace: true }
   imsic:  { path: "../imsic" }
@@ -1116,7 +1130,7 @@ diagnostics:
 ```yaml
 dt:
   node: cpu                        # 节点名，按设备树规范的通用名：cpu、memory、serial、gpio……
-  compatible: [riscv]              # 追加在 "tape-out,<包名>" 之后
+  compatible: [riscv]              # 追加在 "openxirang,<包名>" 之后
   size: { knob: words, scale: 4 }  # 存储报实际装了多少；不写就用装配给的地址窗口
   props:
   - { name: riscv,isa-base, value: rv32i }
@@ -1124,7 +1138,7 @@ dt:
   - { name: mmu-type, value: riscv,none, when: { mmu: false } }
 ```
 
-- 不写 `dt:` 的包，节点名就是包名，`compatible` 只有 `tape-out,<包名>`。`node: cpu` 的实例进 `cpus`，`node: memory` 的进根节点，其余进 `soc`（`simple-bus`）。
+- 不写 `dt:` 的包，节点名就是包名，`compatible` 只有 `openxirang,<包名>`。`node: cpu` 的实例进 `cpus`，`node: memory` 的进根节点，其余进 `soc`（`simple-bus`）。
 - `props` 按写的次序出，`when` 不满足的跳过；`value` 缺省是空属性（如 `interrupt-controller`）。
 - **中断本版不导**：今天的中断连线写在 `connect:` 里是 BSV 表达式，从那里猜的中断号不可信，等连线结构化之后再补。
 - SVD 与 C 头只收有寄存器图、且有总线地址的实例；`shape: none` 的包（`rvcore` 的 CSR 空间）不进。
@@ -1146,7 +1160,7 @@ dt:
 
 ## 十、`plugins`、`hooks` 与 `workspace.yaml`
 
-`plugins:` 与 `hooks:` 的完整语法、八类扩展点、十四种生命周期事件及只读配置铁律见 [`plugins.md`](plugins.md)。
+`plugins:` 与 `hooks:` 的完整语法、十一类扩展点、十四种生命周期事件及只读配置铁律见 [`plugins.md`](plugins.md)。
 
 `workspace.yaml` 支持 Yocto Poky / QEMU 式的**多层级递归工作区树**（父工作区可嵌套子工作区或纯 IP 层目录，父层同名键覆盖子层，成环报 `XR-WS-001`，缺失报 `XR-WS-002`）：
 
@@ -1200,4 +1214,33 @@ dt:
 ### 导出目标与 CLI 全集
 
 - **新增导出目标（`ran export -f`）**：`ipxact`（默认 **IEEE 1685-2022** Component + Design）、`ipxact-2014`（IEEE 1685-2014 兼容）、`sdc`（含格雷码 `set_max_delay`/`set_bus_skew`）、`xdc` / `lpf` / `pcf`（FPGA 约束）、`upf`、`bsdl`、`ld`（含 `_stack` 堆边界）、`bsp`、`datasheet`、`kicad-sch`。
-- **新增与强化命令**：`ran vendor` + `sync --offline`、`ran update`、`ran audit`、`ran reprotest`、`ran pinout [--freeze]`、`ran clean`、`ran schema`、`ran dse`、`ran tree -i`、`ran new --from-rdl|--from-ipxact|--from-svd|--from-flist`、`ran test -j <N> -k -l <load>`。
+- **新增与强化命令**：`ran vendor` + `sync --offline`、`ran update`、`ran audit`、`ran reprotest`、`ran pinout [--freeze]`、`ran clean`、`ran schema`、`ran dse`、`ran tree -i`、`ran new --from-rdl|--from-ipxact|--from-svd|--from-flist`、`ran test -j <N> -k -l <load>`、`ran solve`、`ran abi`。
+
+---
+
+## v2.0 同心双模、多语言混编、依赖倒置与十大边界闭合
+
+### 同心双模与十一语言混编
+
+- **`mode: universal | waist`**：外部纯 Verilog/SystemVerilog/VHDL/Chisel/SpinalHDL/Veryl 工程可直接设 `mode: universal`（无须依赖 `xrabi`，即开即用息壤的依赖解析、八层 CSS 级联配置、工作区构建与 `pyslang` 回执）；声明 `mode: waist` 后经 `xrabi` 解锁自动协议桥接、Diplomacy 求解、切点证伪与**寿木（ShouMu）SDK** 单向导出。
+- **`lang` 十一语言全集**：合法取值为 `bsv`、`bh`、`verilog`、`sv`、`vhdl`、`chisel`、`spinal`、`veryl`、`amaranth`、`clash`、`circt`，支持以列表声明多语言混编包（`lang: [sv, chisel, bsv]`）。
+
+### `dev_deps` 依赖倒置与能力插座
+
+- **生产依赖零总线（`XR-DIP-001`）**：非装配 `kind: ip` 在 `deps:` 中不得出现协议线仓（`amba`、`tilelink`、`wishbone`、`obi`、`avalon`、`ucie`）；仿真包装与基准测试所需总线绑定器一律迁入 `dev_deps:`。
+- **`provides` / `requires` / `providers` / `target` / `price` / `cost_basis`**：分离 IP 逻辑结构与物理目标供给，`requires: [tech.sram, ...]` 经激活 `--target`（`pdkics55`/`pdksky130`/`pdkihp130`/`fpgatarget`/`simbehav`）绑定，`PriceABI` 标定数据外置 `price/<target>.yaml`。
+- **`fabric` / `socket` / `sched` / `noc`**：承载 `FabricSpec`、分级核插座（`tier: M | A | S`）、两比特组合依赖签名 `sigma` 与 NoC 虚通道层级声明；装配空间树支持 `tile -> die -> package` 三级包容与 `ucie` 芯粒跨片连线。
+
+### v2.0 新增诊断码
+
+| 号 | 拦下什么 | 默认 |
+| :--: | :-- | :--: |
+| `XR-TECH-001` | 非目标包 `hwsrc/` 直接例化具体 PDK 或厂商硬宏单元 | `error` |
+| `XR-DIP-001` | 非装配 `ip` 在生产 `deps:` 中直接依赖总线协议仓 | `error` |
+| `XR-SCHED-002` | `RegTarget`/`MemTarget` 状态被多条规则或方法并发写入 | `error` |
+| `XR-SCHED-003` | 实例互连出现跨组件组合环（缺失 `mkChanCut`/`mkStreamSkid` 切点） | `error` |
+| `XR-ORD-002` | 引擎写通路与 `DOORBELL` 事件之间缺少完成栅栏 | `error` |
+| `XR-NOC-001` | NoC 消息类虚通道违反 `Req < Probe < Grant < Finish` 分层或缺失排空 | `error` |
+| `XR-PRICE-001` | 留一法交叉证伪发现实测点突破 `error.sign: over` 预测上界 | `error` |
+| `XR-POLY-001` | 混编包驱动前端缺失、多语言接口头投影不兼容或悬空端口失败 | `error` |
+| `XR-SOC-001` | 处理器或子系统接入档位违反 `CoreSocket` 能力层级约束 | `error` |

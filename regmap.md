@@ -1,6 +1,6 @@
-# `regmap.yaml` 规范 v1.0
+# `regmap.yaml` 规范 v2.0
 
-寄存器表。语义内核沿用 **SystemRDL 2.0，属性名原样不改**；YAML 只是载体。引申的部分是 feature 门控与存储块。范式取 OpenAPI 3 与 JSON Schema 的关系——不重造语义，只添加。
+寄存器表。语义内核沿用 **SystemRDL 2.0，属性名原样不改**；YAML 只是载体。引申的部分是 feature 门控、存储块、RDL↔RTL 复位回读验证与**寿木（ShouMu）SDK** 单向派生投影。范式取 OpenAPI 3 与 JSON Schema 的关系——不重造语义，只添加。
 
 本版只覆盖 `gpio` 竖切用得到的属性子集。**够用即止，用不到的一律不实现**；等有 IP 真的需要，再按 SystemRDL 的原名加进来。
 
@@ -353,3 +353,10 @@ SystemRDL 2.0 没有对应的属性，`sw`、`hw`、`onwrite`、`precedence` 都
 1. **停顿安全副作用**：`onread`（`rclr`/`rset`）与 `swacc`（FIFO 弹出）只在总线请求被接受当拍（`valid && ready`）单次触发，响应停顿期间绝不重入。
 2. **零触发器自发现头**：原生外设固定在基址末尾提供纯组合常量只读寄存器：`0xF4 ARCH_ID`（JEP106 厂商与 IP 编号）、`0xF8 CAP`（编译期能力掩码）、`0xFC VERSION`。
 3. **五寄存器中断块**：原生外设标准中断块采用 `IRQ_RAW`、`IRQ_EN`、`IRQ_STS`、`IRQ_CLR`（`woclr`）与 **`IRQ_SET`（`woset` 软件测试注入）**，驱动 CI 无需外部飞线即可验证全链路中断。
+
+---
+
+## RDL 与 RTL 复位值闭环回读及寿木 SDK 同源派生
+
+- **复位值回读校验（`XR-GEN-001`）**：对 `regmap.yaml` 中显式声明 `reset` 的每个字段，生成器核验所产 RTL（`*Regs.bsv`）内对应寄存器声明的复位初值字面量是否严格一致，防止手工改写或模板漂移造成上电初值失真。
+- **寿木（ShouMu）SDK 单向同源投影**：由冻结配置快照 `XIR-Solved` 单向导出 `soc.svd`、`soc.dts`、`include/soc.h`、`ld/soc.ld` 与 `CMakeLists.txt`；Rust PAC 由 `svd2rust` 从 `soc.svd` 消费生成，Zig HAL 由 `microzig regz` 从 `soc.svd` 消费生成，C/Rust/Zig 与 Linux BSP 永不手写漂移的基址宏或寄存器偏移。
