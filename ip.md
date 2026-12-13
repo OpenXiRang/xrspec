@@ -1230,6 +1230,8 @@ dt:
 - **生产依赖零总线（`XR-DIP-001`）**：非装配 `kind: ip` 在 `deps:` 中不得出现协议线仓（`amba`、`tilelink`、`wishbone`、`obi`、`avalon`、`ucie`）；仿真包装与基准测试所需总线绑定器一律迁入 `dev_deps:`。
 - **`provides` / `requires` / `providers` / `target` / `price` / `cost_basis`**：分离 IP 逻辑结构与物理目标供给，`requires: [tech.sram, ...]` 经激活 `--target`（`pdkics55`/`pdksky130`/`pdkihp130`/`fpgatarget`/`simbehav`）绑定，`PriceABI` 标定数据外置 `price/<target>.yaml`。
 - **`fabric` / `socket` / `sched` / `noc`**：承载 `FabricSpec`、分级核插座（`tier: M | A | S`）、两比特组合依赖签名 `sigma` 与 NoC 虚通道层级声明；装配空间树支持 `tile -> die -> package` 三级包容与 `ucie` 芯粒跨片连线。
+- **`layer` 层级声明**：可选顶层字段，合法取值为 `L0a`、`L0b`、`L1`、`L2`、`L3a`、`L3b`、`L4`、`L5`、`L6`、`X-Ops`、`X-Target`、`X-Verify`，供 `xirang audit --org` 与组织巡检校验跨仓无环与无逆层依赖。
+- **三态防空过检查语义**：`ran solve`、`sched`、`noc`、`socket`、`price` 等检查统一输出 `PASS` / `FAIL` / `NOT_DECLARED` 三态；清单未声明对应字段时记入 `NOT_DECLARED` 摘要，禁止算作通过。
 
 ### v2.0 新增诊断码
 
@@ -1237,6 +1239,9 @@ dt:
 | :--: | :-- | :--: |
 | `XR-TECH-001` | 非目标包 `hwsrc/` 直接例化具体 PDK 或厂商硬宏单元 | `error` |
 | `XR-DIP-001` | 非装配 `ip` 在生产 `deps:` 中直接依赖总线协议仓 | `error` |
+| `XR-PKG-001` | 依赖闭包内出现同名 BSV/BH 模块（如新旧 `RegIf` 并存）造成全局路径遮蔽 | `error` |
+| `XR-PY-001` | `xirang` 工作区子包 `pyproject.toml` 声明与 AST 跨包 `import` 闭包不一致 | `error` |
+| `XR-DRV-001` | 清单声明了尚处于 `planned` 阶段且无可执行后端的语言驱动 | `error` |
 | `XR-SCHED-002` | `RegTarget`/`MemTarget` 状态被多条规则或方法并发写入 | `error` |
 | `XR-SCHED-003` | 实例互连出现跨组件组合环（缺失 `mkChanCut`/`mkStreamSkid` 切点） | `error` |
 | `XR-ORD-002` | 引擎写通路与 `DOORBELL` 事件之间缺少完成栅栏 | `error` |

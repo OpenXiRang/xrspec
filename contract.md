@@ -237,11 +237,11 @@ class CreditChan c t (vc :: #) | c -> t vc where
 
 `ZeroWaitChan ⊂ ElasticChan ⊂ CreditChan` 与 `SysAtom`（锁、屏障、事务原子）共同构成 `L2` 四大微原语仓（`xrmath`、`xrchan`、`xrtrust`、`xrphy`）的唯一契约基底；跨时钟域 `mkChanCdc`、降泡 `mkChanSkid`、切点 `mkChanCut` 与轮转仲裁只实现并证明一次。
 
-### 子层 1B：八平面包含格与 `TechABI` 六物理插座
+### 子层 1B：八平面显式嵌入、三档总线类与 `TechABI` 六物理插座
 
 | 平面 | 接口成员 | 典型用途 |
 | :--: | :--: | :--: |
-| 事务包含格 | `StreamIf ⊂ RegIf ⊂ RegTarget ⊂ MemIf ⊂ CohIf` | 流、零等待寄存器、多拍目标、突发原子、全一致性缓存 |
+| 事务细化链 | `StreamIf` / `RegIf` / `RegTarget` / `MemIf` / `CohIf` + 显式嵌入 `asTarget`、`asMem`、`asCoh` + 三档总线类 `Bus`、`MemBus`、`CohBus` | 流、零等待寄存器、多拍目标、突发 ID 原子、全一致性缓存（禁止经单笔 `Bus` 静默压扁突发） |
 | 正交片间平面 | `D2DIf` | UCIe / BoW 2.5D 与 3D 芯粒互连隧道 |
 | 正交事件平面 | `EventIf` | 中断向量、`MSI` 与双轨告警对 `AlertPair` |
 | 正交系统平面 | `SysIf` | 时钟门控、复位、功耗状态与可测性 `DftIfc` |
