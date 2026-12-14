@@ -1,0 +1,41 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Validate specification files and cross-links
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+
+          required = ["README.md", "ip.md", "contract.md", "regmap.md", "tech.md", "maturity.md", "plugins.md"]
+          total_links = 0
+          for fn in required:
+              p = pathlib.Path(fn)
+              assert p.is_file(), f"Missing spec file: {fn}"
+              txt = p.read_text(encoding="utf-8")
+              assert len(txt.strip()) > 0, f"Empty spec file: {fn}"
+              for target in re.findall(r"\[[^\]]+\]\(([^)]+)\)", txt):
+                  if target.startswith(("http://", "https://", "#", "mailto:")):
+                      continue
+                  rel = target.split("#", 1)[0]
+                  if rel:
+                      assert (p.parent / rel).exists(), f"{fn}: broken relative link {target!r}"
+                      total_links += 1
+
+          ip_txt = pathlib.Path("ip.md").read_text(encoding="utf-8")
+          assert "2.0" in ip_txt, "ip.md missing v2.0 normative marker"
+          print(f"XRSPEC_OK files={len(required)} rel_links={total_links}")
+          PY
