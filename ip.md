@@ -666,7 +666,8 @@ test:
 ```
 
 - 测试台那一种，`name`、`files`、`dut` 必写；`expect` 给了就要在输出里找到它，只看「仿真结束了」不算过。
-- 任务那一种只认 `name`、`task`、`timeout`、`when`，`task` 必须是 `tasks:` 里的一条。任务按这一点解出的配置填占位符。
+- 任务那一种只认 `name`、`task`、`timeout`、`when`、`default_only`，`task` 必须是 `tasks:` 里的一条。任务按这一点解出的配置填占位符。
+- 可选布尔键 `default_only: true` 表示该上游测试仅在 `Default` 默认点运行（其余扫描点仍做黑盒展开检查，但跳过该耗时任务并标明跳过原因）。
 - `when` 不满足的点跳过，并在报告里写明跳过的原因，不算通过。
 
 **反例**：
