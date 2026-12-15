@@ -42,7 +42,7 @@ test:       { ... }     # 可选。测试矩阵，省略即 auto
 plugins:    [ ... ]     # 可选。本包声明加载的插件
 hooks:      { ... }     # 可选。生命周期 Hook 绑定
 instances:  [ ... ]     # 可选。有它即为装配
-exports:    { ... }     # 可选。端口重导出、重映射与别名
+exports:    { ... }     # 装配存在未连线物理引脚时必填（四路闭合：connect/exports/tie/unused）
 segments:   { ... }     # 可选。总线树分段
 links:      [ ... ]     # 可选。跨段连接与转换声明
 ```
@@ -757,7 +757,7 @@ tasks:
 ```yaml
 asic:
   top: to2610_switch        # 交付的模块名与文件名；省略则包名的 - 换成 _
-  frame: mpc                # mpc：MPC-Frame 五口；none：设计的端口原样当芯片端口
+  frame: none               # none（默认）：设计端口原样当芯片端口；mpc：MPC-Frame 五口
   mhz: 50                   # 目标主频，进 ecc 的 frequency_mhz，由它生成 create_clock
   flow: rtl2gds             # syn_sta 只到综合后时序；rtl2gds 是 ecc 的全流程，走到 Harden。省略即 syn_sta
   pads:                     # payload 位从 0 起按序分配
