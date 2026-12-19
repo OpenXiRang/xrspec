@@ -267,4 +267,18 @@ class CreditChan c t (vc :: #) | c -> t vc where
 | `XR-ORD-001` | 具备主动写口与中断口的 IP，须在对端返回写完成应答后方能置位完成态与触发中断 | 根治核侧 ISR 读到尚未落盘的旧内存 |
 | `XR-ORD-002` | 多通道读写混行引擎与 `DOORBELL` 事件之间须显式插入写入完成栅栏（Fence） | 根治门铃先于 DMA 描述符写落盘导致的伪中断竞态 |
 | `XR-NOC-001` | 片上网络通道依赖图无环且严格满足消息类虚通道偏序：`Req < Resp`（非一致至少 2 VC）或 `Req < Probe < Grant < Finish`（一致 3–5 VC），接收端无条件排空响应流 | 在架构级数学根治协议级请求-响应互锁死锁 |
+| `XR-CDC-001` | 跨异步时钟域连接必须先插入格雷码异步 FIFO（`mkAsyncFifo` / `mkChanAsyncCdc` / `mkBusAsyncBridge`），且先于 `XR-SCHED-003` 执行以避免异步边插入冗余同步切点 | 根治亚稳态与跨时钟组合环，并保证零冗余延迟开销 |
+| `XR-RDC-001` | 跨复位域收敛信号必须经同步释放复位桥或显式隔离门控 | 根治复位异步撤离造成的亚稳态传播 |
+| `XR-PWR-001` | 可关断电源域断电前必须先拉高隔离钳位（`isoEn`）并保存保持状态；跨标称电压域通信必须插入电平转换器 | 根治断电域不定态 `X` 传播与跨压过应力 |
+| `XR-FAB-001` | 异构互连边经 `mkWidthConv` / `mkBurstSplit` / `mkRobTracker` / `mkBusAsyncBridge` 适配后，数据宽、突发长度与 ID 范围须严格落入从设备原生受理域 | 根治静默截断与事务 ID 混叠 |
+| `XR-SERDES-001` | `B11 PhyLinkABI` 串行链路实现须通过 5 套无界 `mode prove`（`8b/10b` 双射、`64b/66b` 与 `128b/130b` 自同步加解扰、变速箱无损、`SKP` 弹性缓冲与多通道去偏斜）及变异杀伤 | 确保高速串行 PCS 数学级正确 |
+| `XR-DFI-001` | 并行存储 `DfiIfc` 与训练状态机须通过换向保护拍（`tWTR`/`tRTW`）与数据切片无冲突无界证明 | 解耦 `DDRC`/`LPDDR4` 控制器与物理 `DDR PHY` |
+| `XR-VER-002` | 流片签核级芯片须补齐 `SPEF -> SDF`（`min`/`typ`/`max`）寄生反标门级时序后仿与静态压降检查 | 补足静态 STA 之外的跨异步域毛刺与压降盲区 |
+
+---
+
+## `B11 PhyLinkABI` 与跨界新增契约
+
+- **串行与并行物理链路（`SerdesAbi.bs` + `DfiAbi.bsv`）**：泛化状态类型类 `LineCodec c st dw sw | c -> st dw sw` 支持零宽至 58 位编码状态；上腰标准切面收敛为 `PipeLaneIfc`/`PipeGroupIfc`、`MiiPcsIfc`、`DPhyPpiIfc`、`RdiPhyIfc` 与并行存储 `DfiIfc#(ratio, slices)`。
+- **调试与在线密钥流插座（`SocketAbi.bsv` + `CipherAbi.bs`）**：`DmiIfc#(aw)` 将 RISC-V Debug `DTM` 与多核 `DM` 沿标准总线正交拆分；`CipherKeystreamIfc#(kw, bw)` 供 `ipmem/opi` 等存储控制器在装配期热替换透明加密密钥流引擎，避免 `L4 -> L4` 同层互赖。
 

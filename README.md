@@ -29,12 +29,12 @@
 
 <hr>
 
-<h3>Ten Normative Boundaries (`B1`–`B10`)</h3>
+<h3>Eleven Normative Boundaries (`B1`–`B11`)</h3>
 
 <div align="center">
 <table>
 <tr><th align="center" valign="middle"><small>Boundary</small></th><th align="center" valign="middle"><small>Name</small></th><th align="center" valign="middle"><small>Core Guarantee</small></th></tr>
-<tr><td align="center" valign="middle"><small><code>B1</code></small></td><td align="center" valign="middle"><small><code>TechABI</code></small></td><td align="center" valign="middle"><small>Six physical sockets (`TechSram`/`Pad`/`Clk`/`Pwr`/`Phy`/`Flow`) with `XR-TECH-001` zero-PDK RTL blast radius</small></td></tr>
+<tr><td align="center" valign="middle"><small><code>B1</code></small></td><td align="center" valign="middle"><small><code>TechABI</code></small></td><td align="center" valign="middle"><small>Six physical sockets + synthesizable-analog leafs (`DelayLine`/`RingOsc`/`PowerStage`), `AnalogAbi` rails, and 6-view parity (`XR-TECH-001..003`)</small></td></tr>
 <tr><td align="center" valign="middle"><small><code>B2</code></small></td><td align="center" valign="middle"><small><code>PolyglotABI</code></small></td><td align="center" valign="middle"><small>Eleven first-class HCL/HDL languages, multi-driver mixed packages, native ABI headers, and `pyslang` receipts</small></td></tr>
 <tr><td align="center" valign="middle"><small><code>B3</code></small></td><td align="center" valign="middle"><small><code>ChanABI</code></small></td><td align="center" valign="middle"><small>Three-tier channel subtyping (`ZeroWaitChan ⊂ ElasticChan ⊂ CreditChan`) preserving zero-wait area efficiency</small></td></tr>
 <tr><td align="center" valign="middle"><small><code>B4</code></small></td><td align="center" valign="middle"><small><code>BusABI</code></small></td><td align="center" valign="middle"><small>Eight-plane lattice (`StreamIf ⊂ RegIf ⊂ MemIf ⊂ CohIf ∥ D2D/Event/Sys/Pad`) and `XR-DIP-001` (`dev_deps`)</small></td></tr>
@@ -44,6 +44,7 @@
 <tr><td align="center" valign="middle"><small><code>B8</code></small></td><td align="center" valign="middle"><small><code>PriceABI</code></small></td><td align="center" valign="middle"><small>Process-agnostic `cost_basis` paired with per-target `price/&lt;target&gt;.yaml` and leave-one-out falsification</small></td></tr>
 <tr><td align="center" valign="middle"><small><code>B9</code></small></td><td align="center" valign="middle"><small><code>SchedOrdABI</code></small></td><td align="center" valign="middle"><small>`XR-SCHED-001..003` static cut-point theorem against `G0021` loops and `XR-ORD-001/002` cross-plane fences</small></td></tr>
 <tr><td align="center" valign="middle"><small><code>B10</code></small></td><td align="center" valign="middle"><small><code>ConfigClosureABI</code></small></td><td align="center" valign="middle"><small>8-layer CSS cascade, `params(#)` vs `features(cfg)`, 4-way pin closure, and RDL↔RTL reset readback</small></td></tr>
+<tr><td align="center" valign="middle"><small><code>B11</code></small></td><td align="center" valign="middle"><small><code>PhyLinkABI</code></small></td><td align="center" valign="middle"><small>Unified serial `SerdesAbi` (stateful `LineCodec`, PIPE/MII/PPI/RDI, 3-tier `TechPhyGroupIfc`) and parallel `DfiIfc` (`XR-TECH-002`, `XR-SERDES-001`, `XR-DFI-001`)</small></td></tr>
 </table>
 </div>
 

@@ -21,6 +21,19 @@
 
 除 `kind: target` 目标提供者包外，任何 `ip` 或 `library` 的 `hwsrc/` 目录**严禁直接例化具体工艺或厂商原语**（如 `ics55_`、`sky130_`、`sg13g2_`、`gf180mcu_`、`S55N*`、`SP22*`、`tc_io_*` 或固定 `XPM_*` 原语）。违例一律触发 `XR-TECH-001`（默认 `error`）。
 
+### `XR-TECH-002` 物理链路能力门禁
+
+需要高速收发器、差分 I/O 或硬核 `DDR PHY` 的组件，须在 `requires:` 中声明细分物理能力标签（`tech.phy.oversample`、`tech.phy.lvds_io`、`tech.phy.hard_serdes`、`tech.phy.ddr_dfi`、`tech.analog.stdcell_synth`）。若激活目标的 `provides:` 不满足所请求的 `tech.phy.*` 标签，求解器触发 **`XR-TECH-002`**（默认 `error`）并阻断流片装配。
+
+### `XR-TECH-003` 六视图硬宏与模拟端口同构门禁
+
+凡 `kind: macro` 或混合信号目标子包，须在 `ip.yaml` 的 `views:` 中声明 `{rtl, behav_rnm, liberty, lef, gds, spice}` 六视图，确保 `.v`、`.lib`、`.lef` 与 `.sp`（含电源地引脚 `VDD`/`VSS`）四方端口名、位宽与方向完全一致；`AnalogAbi.bsv` 以 `PowerRail#(mv)`、`AnalogNet` 与 `DiffAnalog` 静态隔离不同标称电压轨。
+
+### `XR-PAD-001` 与 `XR-DFT-001` 硅片边界门禁
+
+- **`XR-PAD-001`**：声明式四边 `Padring` 须校核各 IO Bank 电源/地焊盘对大电流推挽输出引脚的同时开关噪声（SSO）最小配比，并装配 `Corner`、`Filler`、`PowerCut` 与 `SealRing`。
+- **`XR-DFT-001`**：受测顶层须支持可测性旁路（`scan_mode`/`scan_en`/`rst_bypass`/`mbist_en`），生成扫描链/ATPG（目标固定型故障覆盖率 `>= 95%`）与 March C- `mkSramMbist` 接入点。
+
 ---
 
 ## 标准物理目标提供者清单
